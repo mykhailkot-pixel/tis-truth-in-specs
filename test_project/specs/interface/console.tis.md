@@ -2,7 +2,7 @@
 
 The application provides a command-line interface for managing tasks.
 
-### Commands
+## Commands
 
 - `add <title>` creates a new task.
 - `list` displays all tasks.
@@ -14,7 +14,7 @@ The application provides a command-line interface for managing tasks.
 - `help` displays available commands.
 - `exit` terminates the application.
 
-### Output
+## Output
 
 - Each task in the list displays its ID, title and completion status.
 - Completed tasks must be visually distinguishable from incomplete tasks.
@@ -22,7 +22,7 @@ The application provides a command-line interface for managing tasks.
 - Invalid commands must display an appropriate error message.
 - Missing tasks must be reported to the user.
 
-### Interaction
+## Interaction
 
 - The application accepts commands repeatedly until `exit` is entered.
 - The application must not terminate after an invalid command.

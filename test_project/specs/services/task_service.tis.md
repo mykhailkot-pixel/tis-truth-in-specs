@@ -1,13 +1,13 @@
+---
+import domain/task.soti.md
+inport storage/task_storage.soti.md
+---
+
 # Task Service
 
 Task Service provides application-level operations for managing Task entities.
 
-### Dependencies
-
-- Task
-- Task Storage
-
-### Operations
+## Operations
 
 - create_task(title, description): creates and stores a new task.
 - get_task(id): retrieves a task by its identifier.
@@ -17,7 +17,7 @@ Task Service provides application-level operations for managing Task entities.
 - reopen_task(id): marks a completed task as incomplete.
 - delete_task(id): deletes an existing task.
 
-### Behavior
+## Behavior
 
 - New tasks must be created as incomplete.
 - Task titles must not be empty or contain only whitespace.
@@ -27,7 +27,7 @@ Task Service provides application-level operations for managing Task entities.
 - Reopening an incomplete task must not produce an error.
 - Operations targeting nonexistent tasks must produce an appropriate error.
 
-### Constraints
+## Constraints
 
 - Task Service must use Task Storage for persistence.
 - Task Service must not access the database directly.

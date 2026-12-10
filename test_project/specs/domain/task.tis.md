@@ -2,7 +2,7 @@
 
 A Task represents an individual item that needs to be completed.
 
-### Attributes
+## Attributes
 
 - id:           unique integer identifier
 - title:        non-empty text
@@ -11,14 +11,14 @@ A Task represents an individual item that needs to be completed.
 - created_at:   timestamp
 - updated_at:   timestamp
 
-### Behavior
+## Behavior
 
 - A task can be marked as completed.
 - A completed task can be marked as incomplete.
 - A task's title and description can be updated.
 - A task cannot exist without a title.
 
-### Constraints
+## Constraints
 
 - Every task must have a unique identifier.
 - The creation timestamp must not change after creation.
