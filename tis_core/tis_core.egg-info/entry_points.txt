@@ -1,0 +1,2 @@
+[console_scripts]
+tis = tis_core.tis_main:main
