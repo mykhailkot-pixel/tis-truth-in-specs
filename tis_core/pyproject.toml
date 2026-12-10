@@ -10,4 +10,9 @@ version = "0.1.0"
 tis = "tis_core.tis_main:main"
 
 [tool.setuptools]
-packages = ["tis_core"]
+packages = [
+    "tis_core",
+    "tis_core.commands",
+    "tis_core.parser",
+    "tis_core.services",
+]
