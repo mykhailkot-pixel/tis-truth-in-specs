@@ -1,164 +1,279 @@
 {
-    "sections": [
-        {
-            "unit_id": "unit_6feb62c872364f26ac5c72ecf1045b48",
-            "file": "domain/task.tis.md",
-            "level_one": "Task",
-            "level_two": "Attributes",
-            "occurrence": 1,
-            "hash": "80a5b9c1715ed43c17a007792694616f023813b1f642eda433ff7e31db0cdd26",
-            "context_hash": "f024c868545a79f1694eeceb39e0184cb400b2944387fb3f9f726eb15bbd18d4",
-            "content": "## Attributes\n\n- id:           unique integer identifier\n- title:        non-empty text\n- description:  optional text\n- is_completed: boolean, false by default\n- created_at:   timestamp\n- updated_at:   timestamp"
-        },
-        {
-            "unit_id": "unit_413dd543bb434f6eaf6ce5ae386ea8e1",
-            "file": "domain/task.tis.md",
-            "level_one": "Task",
-            "level_two": "Behavior",
-            "occurrence": 1,
-            "hash": "c3eebf5d9c8d958706cedba7969f8026b4ac75223b8f1abe1a02639fb2957963",
-            "context_hash": "f024c868545a79f1694eeceb39e0184cb400b2944387fb3f9f726eb15bbd18d4",
-            "content": "## Behavior\n\n- A task can be marked as completed.\n- A completed task can be marked as incomplete.\n- A task's title and description can be updated.\n- A task cannot exist without a title."
-        },
-        {
-            "unit_id": "unit_d060fd99f24e452a84b0f67a2411c8a3",
-            "file": "domain/task.tis.md",
-            "level_one": "Task",
-            "level_two": "Constraints",
-            "occurrence": 1,
-            "hash": "164043ad7c90ac102259826415b11beee1dcb4b7cdeeeb452ee67b77a4e644bd",
-            "context_hash": "f024c868545a79f1694eeceb39e0184cb400b2944387fb3f9f726eb15bbd18d4",
-            "content": "## Constraints\n\n- Every task must have a unique identifier.\n- The creation timestamp must not change after creation.\n- The update timestamp must reflect the latest modification."
-        },
-        {
-            "unit_id": "unit_ec267e48c2ec49a1b17762a6dfb9453e",
-            "file": "interface/console.tis.md",
-            "level_one": "Console UI",
-            "level_two": "Commands",
-            "occurrence": 1,
-            "hash": "a08ca6f9878358878f21bd227db09b12dde1bc8b615031b8e0dc400b80b3b231",
-            "context_hash": "ea04b3595af66f87453e3654a3d846186d633d067128f11e7be9ebaf3574c390",
-            "content": "## Commands\n\n- `add <title>` creates a new task.\n- `list` displays all tasks.\n- `show <id>` displays a task's details.\n- `complete <id>` marks a task as completed.\n- `reopen <id>` marks a completed task as incomplete.\n- `edit <id> <title>` updates a task's title.\n- `delete <id>` deletes a task.\n- `help` displays available commands.\n- `exit` terminates the application."
-        },
-        {
-            "unit_id": "unit_6097eb70a910419d9ecafcc56adf4078",
-            "file": "interface/console.tis.md",
-            "level_one": "Console UI",
-            "level_two": "Interaction",
-            "occurrence": 1,
-            "hash": "6b77aaaa5116e4fd2c6eb28d41a19f063240eb5b2daba12fc0f08fae37d0b9a3",
-            "context_hash": "ea04b3595af66f87453e3654a3d846186d633d067128f11e7be9ebaf3574c390",
-            "content": "## Interaction\n\n- The application accepts commands repeatedly until `exit` is entered.\n- The application must not terminate after an invalid command.\n- Command arguments containing spaces must be supported."
-        },
-        {
-            "unit_id": "unit_500ac88a1de845b0ab541029b67a879f",
-            "file": "interface/console.tis.md",
-            "level_one": "Console UI",
-            "level_two": "Output",
-            "occurrence": 1,
-            "hash": "be6f45d12f87b2ae39bdaf252b69f8bee2d858152e8788a4cc60cb9ebc8f1428",
-            "context_hash": "ea04b3595af66f87453e3654a3d846186d633d067128f11e7be9ebaf3574c390",
-            "content": "## Output\n\n- Each task in the list displays its ID, title and completion status.\n- Completed tasks must be visually distinguishable from incomplete tasks.\n- Successful operations must produce a confirmation message.\n- Invalid commands must display an appropriate error message.\n- Missing tasks must be reported to the user."
-        },
-        {
-            "unit_id": "unit_c2c1d156f5534e7088051233d543b258",
-            "file": "project.tis.md",
-            "level_one": "Todoer",
-            "level_two": "Data",
-            "occurrence": 1,
-            "hash": "cd6281f90dd7f3e1a31ae36a527cb107c868ad6932537d14ad82c6ce7e1fd223",
-            "context_hash": "d7494489fd00728a2a9b20051f54b152197f5f1ccd9c7e2c5d140e2d85f32b2a",
-            "content": "## Data\n\n- Todo list item\n  - content: plain text\n  - created_at\n  - marked_as_done_at"
-        },
-        {
-            "unit_id": "unit_b0f7af273fd74353b3bbaa93d8b3afff",
-            "file": "project.tis.md",
-            "level_one": "Todoer",
-            "level_two": "Tech Stack",
-            "occurrence": 1,
-            "hash": "811d211b00f114c557d5f7e0028a7099f7a7bd60d3ed74bb340937ea482e4b57",
-            "context_hash": "d7494489fd00728a2a9b20051f54b152197f5f1ccd9c7e2c5d140e2d85f32b2a",
-            "content": "## Tech Stack\n\n- Django\n- Tailwind CSS"
-        },
-        {
-            "unit_id": "unit_4b8a26aa62e54a77a5511cd46220a1f2",
-            "file": "project.tis.md",
-            "level_one": "Todoer",
-            "level_two": "User stories",
-            "occurrence": 1,
-            "hash": "038356cc1d4d282cee6a00315a7a3cd01803fd4102387807de6c17bdcb4de161",
-            "context_hash": "d7494489fd00728a2a9b20051f54b152197f5f1ccd9c7e2c5d140e2d85f32b2a",
-            "content": "## User stories\n\n- add a new entry\n- mark entry as Done (checkbox)\n- remove an entry"
-        },
-        {
-            "unit_id": "unit_0752e112c0ca4354afa8a4da824c4557",
-            "file": "project.tis.md",
-            "level_one": "Todoer",
-            "level_two": "Users and permissions",
-            "occurrence": 1,
-            "hash": "5fceb9b56297d9933b83668218c5403c358986bd0b2cfead24c307a05e45e286",
-            "context_hash": "d7494489fd00728a2a9b20051f54b152197f5f1ccd9c7e2c5d140e2d85f32b2a",
-            "content": "## Users and permissions\n\n- users can sign in with Google (no email/password sign in)\n- every user sees only their own todo items"
-        },
-        {
-            "unit_id": "unit_17ef26d3c58e4bc28ac38ee17b5ddf28",
-            "file": "services/task_service.tis.md",
-            "level_one": "Task Service",
-            "level_two": "Behavior",
-            "occurrence": 1,
-            "hash": "3b3c5db6bae3c045b8969c90c06de6cf8342bda3359c967f74f2ee750a3da82e",
-            "context_hash": "0eb6550de7d9e104b43e35c86e964f44c81ac4eb9ce05853884c6a649b67a764",
-            "content": "## Behavior\n\n- New tasks must be created as incomplete.\n- Task titles must not be empty or contain only whitespace.\n- Updating a task must preserve its identifier and creation timestamp.\n- Every successful modification must update the task's updated_at timestamp.\n- Completing an already completed task must not produce an error.\n- Reopening an incomplete task must not produce an error.\n- Operations targeting nonexistent tasks must produce an appropriate error."
-        },
-        {
-            "unit_id": "unit_c36a1c5070ac4f66b2e4d3c849d09947",
-            "file": "services/task_service.tis.md",
-            "level_one": "Task Service",
-            "level_two": "Constraints",
-            "occurrence": 1,
-            "hash": "f09e89f429163a1480425a0c228c3af4d0789bb1b8086e14155f8c082017b004",
-            "context_hash": "0eb6550de7d9e104b43e35c86e964f44c81ac4eb9ce05853884c6a649b67a764",
-            "content": "## Constraints\n\n- Task Service must use Task Storage for persistence.\n- Task Service must not access the database directly.\n- Task Service must enforce Task-related business rules.\n- Task Service must not depend on the Console UI."
-        },
-        {
-            "unit_id": "unit_1f096b6fadc543fbb696850e9173f58c",
-            "file": "services/task_service.tis.md",
-            "level_one": "Task Service",
-            "level_two": "Operations",
-            "occurrence": 1,
-            "hash": "db0ae9dfee0b3b1670439020fe6c8f2ef81a1e533818928e300a1008e851a5fd",
-            "context_hash": "0eb6550de7d9e104b43e35c86e964f44c81ac4eb9ce05853884c6a649b67a764",
-            "content": "## Operations\n\n- create_task(title, description): creates and stores a new task.\n- get_task(id): retrieves a task by its identifier.\n- get_all_tasks(): retrieves all stored tasks.\n- update_task(id, title, description): updates an existing task.\n- complete_task(id): marks a task as completed.\n- reopen_task(id): marks a completed task as incomplete.\n- delete_task(id): deletes an existing task."
-        },
-        {
-            "unit_id": "unit_c87d1fbe9cd549a5a316780147b82b68",
-            "file": "storage/task_storage.tis.md",
-            "level_one": "Task Storage",
-            "level_two": "Behavior",
-            "occurrence": 1,
-            "hash": "12352e94a295b4534c3c64d52cdccf1831dc2982a94ef9fcc921a022d43ea6ff",
-            "context_hash": "50addcd81bd71654c81bec59ffb551877666a278637b235d740421e1dfa0fd2e",
-            "content": "## Behavior\n\n- All task data must persist between application restarts.\n- Tasks must be retrieved in descending creation date order.\n- Updating a nonexistent task must produce an error.\n- Deleting a nonexistent task must produce an error.\n- Creating a task must assign a unique identifier."
-        },
-        {
-            "unit_id": "unit_ba8e0fc51c4e4a00a4fc41bf81575963",
-            "file": "storage/task_storage.tis.md",
-            "level_one": "Task Storage",
-            "level_two": "Constraints",
-            "occurrence": 1,
-            "hash": "adcc14165f17b33247efb5f0d11880efb55aa3f54795835d03b1db40d27ced90",
-            "context_hash": "50addcd81bd71654c81bec59ffb551877666a278637b235d740421e1dfa0fd2e",
-            "content": "## Constraints\n\n- Storage must preserve all Task attributes.\n- Database operations must not leave partially applied changes.\n- The SQLite database must be created automatically if it does not exist."
-        },
-        {
-            "unit_id": "unit_fd6a7b94bade4a8081f044f85b62606e",
-            "file": "storage/task_storage.tis.md",
-            "level_one": "Task Storage",
-            "level_two": "Operations",
-            "occurrence": 1,
-            "hash": "6ff85f8fbc4476c1d4cc78a43d0f80977648fab19d9c624ad66946c073394ded",
-            "context_hash": "50addcd81bd71654c81bec59ffb551877666a278637b235d740421e1dfa0fd2e",
-            "content": "## Operations\n\n- create_task(task): stores a new task.\n- get_task(id): retrieves a task by its identifier.\n- get_all_tasks(): retrieves all stored tasks.\n- update_task(task): updates an existing task.\n- delete_task(id): removes a task from storage."
-        }
-    ]
+  "sections": [
+    {
+      "unit_id": "unit_baafa3ccbe864003b283b72f9a5cc42b",
+      "file": "domain/domain.tis.md",
+      "heading": "Domain",
+      "level": 1,
+      "parent_unit_id": null,
+      "occurrence": 1,
+      "hash": "381129d02490a6279e534b6d76acb271bf9545304974c9e3efe3aa04e69d72d0",
+      "context_hash": "71d15c4021e245776cb6f80b9bd0e901eb4910146a9ae3eab1988a749ed4211e",
+      "content": "# Domain\n\nContains the core entities and concepts of the application."
+    },
+    {
+      "unit_id": "unit_293eeaa71d05456eb63eb4e9e148b2d3",
+      "file": "domain/task.tis.md",
+      "heading": "Task",
+      "level": 1,
+      "parent_unit_id": null,
+      "occurrence": 1,
+      "hash": "f7c37269ead9d1d9ff6fdceab0cfe671ddeae92430e5720398b54cb9d9126801",
+      "context_hash": "9af5d61e0109c752ba7290303699d526c85ad7f3a90ec0dc8f41b4ce4acdaef1",
+      "content": "# Task\n\nA Task represents an individual item that needs to be completed."
+    },
+    {
+      "unit_id": "unit_2e3ca2c996ec4324bdb5b1c109c06f99",
+      "file": "domain/task.tis.md",
+      "heading": "Attributes",
+      "level": 2,
+      "parent_unit_id": "unit_293eeaa71d05456eb63eb4e9e148b2d3",
+      "occurrence": 1,
+      "hash": "80a5b9c1715ed43c17a007792694616f023813b1f642eda433ff7e31db0cdd26",
+      "context_hash": "39f532ce6290bd3f4244ccaf003b8817c9a514e82d91a06a026671c914957dac",
+      "content": "## Attributes\n\n- id:           unique integer identifier\n- title:        non-empty text\n- description:  optional text\n- is_completed: boolean, false by default\n- created_at:   timestamp\n- updated_at:   timestamp"
+    },
+    {
+      "unit_id": "unit_13985806017a46f4a4f5440fd05397f8",
+      "file": "domain/task.tis.md",
+      "heading": "Behavior",
+      "level": 2,
+      "parent_unit_id": "unit_293eeaa71d05456eb63eb4e9e148b2d3",
+      "occurrence": 1,
+      "hash": "c3eebf5d9c8d958706cedba7969f8026b4ac75223b8f1abe1a02639fb2957963",
+      "context_hash": "39f532ce6290bd3f4244ccaf003b8817c9a514e82d91a06a026671c914957dac",
+      "content": "## Behavior\n\n- A task can be marked as completed.\n- A completed task can be marked as incomplete.\n- A task's title and description can be updated.\n- A task cannot exist without a title."
+    },
+    {
+      "unit_id": "unit_911cc15f1d624bd29d2b44b1246a628a",
+      "file": "domain/task.tis.md",
+      "heading": "Constraints",
+      "level": 2,
+      "parent_unit_id": "unit_293eeaa71d05456eb63eb4e9e148b2d3",
+      "occurrence": 1,
+      "hash": "164043ad7c90ac102259826415b11beee1dcb4b7cdeeeb452ee67b77a4e644bd",
+      "context_hash": "39f532ce6290bd3f4244ccaf003b8817c9a514e82d91a06a026671c914957dac",
+      "content": "## Constraints\n\n- Every task must have a unique identifier.\n- The creation timestamp must not change after creation.\n- The update timestamp must reflect the latest modification."
+    },
+    {
+      "unit_id": "unit_cba5d528c0a845938f1117e9d7dfa9ba",
+      "file": "interface/console.tis.md",
+      "heading": "Console UI",
+      "level": 1,
+      "parent_unit_id": null,
+      "occurrence": 1,
+      "hash": "1eadf64727461ceadd5c3888db4eb006dc2d8e3f147e770b7a5b8e50cd4e95d5",
+      "context_hash": "689af2757a5e3a04790ce55af12eb3d426d60789c6b7ca5766e09580e8064715",
+      "content": "# Console UI\n\nThe application provides a command-line interface for managing tasks."
+    },
+    {
+      "unit_id": "unit_377695dfbbc64081a27840a9b1bf0b3f",
+      "file": "interface/console.tis.md",
+      "heading": "Commands",
+      "level": 2,
+      "parent_unit_id": "unit_cba5d528c0a845938f1117e9d7dfa9ba",
+      "occurrence": 1,
+      "hash": "a08ca6f9878358878f21bd227db09b12dde1bc8b615031b8e0dc400b80b3b231",
+      "context_hash": "af90b792395a9cea69e27b5340ba5645c279fddb2f31923ef27f0750c2a8681e",
+      "content": "## Commands\n\n- `add <title>` creates a new task.\n- `list` displays all tasks.\n- `show <id>` displays a task's details.\n- `complete <id>` marks a task as completed.\n- `reopen <id>` marks a completed task as incomplete.\n- `edit <id> <title>` updates a task's title.\n- `delete <id>` deletes a task.\n- `help` displays available commands.\n- `exit` terminates the application."
+    },
+    {
+      "unit_id": "unit_de8a2c2a9cf94b5c8d84b3f202bc6d6b",
+      "file": "interface/console.tis.md",
+      "heading": "Interaction",
+      "level": 2,
+      "parent_unit_id": "unit_cba5d528c0a845938f1117e9d7dfa9ba",
+      "occurrence": 1,
+      "hash": "6b77aaaa5116e4fd2c6eb28d41a19f063240eb5b2daba12fc0f08fae37d0b9a3",
+      "context_hash": "af90b792395a9cea69e27b5340ba5645c279fddb2f31923ef27f0750c2a8681e",
+      "content": "## Interaction\n\n- The application accepts commands repeatedly until `exit` is entered.\n- The application must not terminate after an invalid command.\n- Command arguments containing spaces must be supported."
+    },
+    {
+      "unit_id": "unit_10cfc21bca144b328246d7bd95f52b6f",
+      "file": "interface/console.tis.md",
+      "heading": "Output",
+      "level": 2,
+      "parent_unit_id": "unit_cba5d528c0a845938f1117e9d7dfa9ba",
+      "occurrence": 1,
+      "hash": "be6f45d12f87b2ae39bdaf252b69f8bee2d858152e8788a4cc60cb9ebc8f1428",
+      "context_hash": "af90b792395a9cea69e27b5340ba5645c279fddb2f31923ef27f0750c2a8681e",
+      "content": "## Output\n\n- Each task in the list displays its ID, title and completion status.\n- Completed tasks must be visually distinguishable from incomplete tasks.\n- Successful operations must produce a confirmation message.\n- Invalid commands must display an appropriate error message.\n- Missing tasks must be reported to the user."
+    },
+    {
+      "unit_id": "unit_6c3a55ceecc945ab92cb15c446e2d484",
+      "file": "interface/interface.tis.md",
+      "heading": "Interface",
+      "level": 1,
+      "parent_unit_id": null,
+      "occurrence": 1,
+      "hash": "f060a6d187f6f68d9ded51a82a0bff83211ef6bcf2daeb04e2924a0e5454db04",
+      "context_hash": "59b128d50a726f5c4da4a729a3988d8cbec01da2f0d8eb83696d4e2d0acac88e",
+      "content": "# Interface\n\nDefines the user-facing interface of the application,\nincluding its pages, components and user interactions."
+    },
+    {
+      "unit_id": "unit_6b52348e4455410c80042ca56780ef5a",
+      "file": "project.tis.md",
+      "heading": "Todoer",
+      "level": 1,
+      "parent_unit_id": null,
+      "occurrence": 1,
+      "hash": "eb14ebf88b09c838db566a4acceedabe6243a9bc1a66569cd9737b36b349fc43",
+      "context_hash": "39caf70daf37306859cf4e4668d9ef811c5fb5053f177c1b8c8c12e0077238d0",
+      "content": "# Todoer\n\nTodoer is a personal ToDo app."
+    },
+    {
+      "unit_id": "unit_bb50df8d6a164cf38033882d4bb96322",
+      "file": "project.tis.md",
+      "heading": "Data",
+      "level": 2,
+      "parent_unit_id": "unit_6b52348e4455410c80042ca56780ef5a",
+      "occurrence": 1,
+      "hash": "cd6281f90dd7f3e1a31ae36a527cb107c868ad6932537d14ad82c6ce7e1fd223",
+      "context_hash": "8e9848b1a26599c8617396bfef8dd2c1866eaf2c093906604aa2c14f38d539ef",
+      "content": "## Data\n\n- Todo list item\n  - content: plain text\n  - created_at\n  - marked_as_done_at"
+    },
+    {
+      "unit_id": "unit_bb97c169d790412190a7632a4af84246",
+      "file": "project.tis.md",
+      "heading": "Tech Stack",
+      "level": 2,
+      "parent_unit_id": "unit_6b52348e4455410c80042ca56780ef5a",
+      "occurrence": 1,
+      "hash": "811d211b00f114c557d5f7e0028a7099f7a7bd60d3ed74bb340937ea482e4b57",
+      "context_hash": "8e9848b1a26599c8617396bfef8dd2c1866eaf2c093906604aa2c14f38d539ef",
+      "content": "## Tech Stack\n\n- Django\n- Tailwind CSS"
+    },
+    {
+      "unit_id": "unit_f14a0da32ec947e990cfdfbcaf48dd63",
+      "file": "project.tis.md",
+      "heading": "User stories",
+      "level": 2,
+      "parent_unit_id": "unit_6b52348e4455410c80042ca56780ef5a",
+      "occurrence": 1,
+      "hash": "038356cc1d4d282cee6a00315a7a3cd01803fd4102387807de6c17bdcb4de161",
+      "context_hash": "8e9848b1a26599c8617396bfef8dd2c1866eaf2c093906604aa2c14f38d539ef",
+      "content": "## User stories\n\n- add a new entry\n- mark entry as Done (checkbox)\n- remove an entry"
+    },
+    {
+      "unit_id": "unit_00dd36c74b0346edb6303c096054fc59",
+      "file": "project.tis.md",
+      "heading": "Users and permissions",
+      "level": 2,
+      "parent_unit_id": "unit_6b52348e4455410c80042ca56780ef5a",
+      "occurrence": 1,
+      "hash": "5fceb9b56297d9933b83668218c5403c358986bd0b2cfead24c307a05e45e286",
+      "context_hash": "8e9848b1a26599c8617396bfef8dd2c1866eaf2c093906604aa2c14f38d539ef",
+      "content": "## Users and permissions\n\n- users can sign in with Google (no email/password sign in)\n- every user sees only their own todo items"
+    },
+    {
+      "unit_id": "unit_8b7fdafcb76747b58da6a1efb7ca6230",
+      "file": "services/services.tis.md",
+      "heading": "Services",
+      "level": 1,
+      "parent_unit_id": null,
+      "occurrence": 1,
+      "hash": "d2d85b2853aba2e6144ab20a052778a21e9e67d394fe2f3169f5056601df44ad",
+      "context_hash": "edb4a6cb44a28276eed76a9e41cff24406f685adc0c9a2feb2408b817c2d8ded",
+      "content": "# Services\n\nDefines the application services responsible for executing business operations and coordinating application logic."
+    },
+    {
+      "unit_id": "unit_31486bc8d3b54432b3a543ddbec63b69",
+      "file": "services/task_service.tis.md",
+      "heading": "Task Service",
+      "level": 1,
+      "parent_unit_id": null,
+      "occurrence": 1,
+      "hash": "a546760381ff8c3b70c327c2800ebda446573057e90a476f1536bdb5599c0118",
+      "context_hash": "2a85915a4f57873af4150448d3fd8c298141c666a15ea48d3c888840c2c1220e",
+      "content": "# Task Service\n\nTask Service provides application-level operations for managing Task entities."
+    },
+    {
+      "unit_id": "unit_ff55f9cc1fc1434c869352b5ce11999a",
+      "file": "services/task_service.tis.md",
+      "heading": "Behavior",
+      "level": 2,
+      "parent_unit_id": "unit_31486bc8d3b54432b3a543ddbec63b69",
+      "occurrence": 1,
+      "hash": "3b3c5db6bae3c045b8969c90c06de6cf8342bda3359c967f74f2ee750a3da82e",
+      "context_hash": "a5fb15293e5c2af6a6d931d583709dc121b6e7d6b53589db6b1a5664f79009c5",
+      "content": "## Behavior\n\n- New tasks must be created as incomplete.\n- Task titles must not be empty or contain only whitespace.\n- Updating a task must preserve its identifier and creation timestamp.\n- Every successful modification must update the task's updated_at timestamp.\n- Completing an already completed task must not produce an error.\n- Reopening an incomplete task must not produce an error.\n- Operations targeting nonexistent tasks must produce an appropriate error."
+    },
+    {
+      "unit_id": "unit_03b1911c318a46f194681a625d6ecd04",
+      "file": "services/task_service.tis.md",
+      "heading": "Constraints",
+      "level": 2,
+      "parent_unit_id": "unit_31486bc8d3b54432b3a543ddbec63b69",
+      "occurrence": 1,
+      "hash": "f09e89f429163a1480425a0c228c3af4d0789bb1b8086e14155f8c082017b004",
+      "context_hash": "a5fb15293e5c2af6a6d931d583709dc121b6e7d6b53589db6b1a5664f79009c5",
+      "content": "## Constraints\n\n- Task Service must use Task Storage for persistence.\n- Task Service must not access the database directly.\n- Task Service must enforce Task-related business rules.\n- Task Service must not depend on the Console UI."
+    },
+    {
+      "unit_id": "unit_de4197b84fa74e8da6525cee122e6285",
+      "file": "services/task_service.tis.md",
+      "heading": "Operations",
+      "level": 2,
+      "parent_unit_id": "unit_31486bc8d3b54432b3a543ddbec63b69",
+      "occurrence": 1,
+      "hash": "db0ae9dfee0b3b1670439020fe6c8f2ef81a1e533818928e300a1008e851a5fd",
+      "context_hash": "a5fb15293e5c2af6a6d931d583709dc121b6e7d6b53589db6b1a5664f79009c5",
+      "content": "## Operations\n\n- create_task(title, description): creates and stores a new task.\n- get_task(id): retrieves a task by its identifier.\n- get_all_tasks(): retrieves all stored tasks.\n- update_task(id, title, description): updates an existing task.\n- complete_task(id): marks a task as completed.\n- reopen_task(id): marks a completed task as incomplete.\n- delete_task(id): deletes an existing task."
+    },
+    {
+      "unit_id": "unit_bff33c6b8e3040e8acd8c45eb10fb930",
+      "file": "storage/storage.tis.md",
+      "heading": "Storage",
+      "level": 1,
+      "parent_unit_id": null,
+      "occurrence": 1,
+      "hash": "ce9f0785cab83002071a5957fe93288a5c50d0f4dd0447b15f44015abd342a93",
+      "context_hash": "dbe57a69ccc3a0fd32fce37978f2ffb9b4e1b89e90496a4c62cbbf398ec72ba1",
+      "content": "# Storage\n\nDefines the mechanisms responsible for data persistence, retrieval and management."
+    },
+    {
+      "unit_id": "unit_6b2a245602174f22b70c750fe316efa6",
+      "file": "storage/task_storage.tis.md",
+      "heading": "Task Storage",
+      "level": 1,
+      "parent_unit_id": null,
+      "occurrence": 1,
+      "hash": "0d86d89c0ff644cf1dd77280e9540e812fb820c35fcd07a75905f947f58a2bdb",
+      "context_hash": "8117f708e408e44bade6bc98995131d59fb8230e1faaa7321c9a82fee76749d0",
+      "content": "# Task Storage\n\nTask Storage provides persistent storage for Task entities using SQLite."
+    },
+    {
+      "unit_id": "unit_a6ba457657b44d4094fb93503fedf2e3",
+      "file": "storage/task_storage.tis.md",
+      "heading": "Behavior",
+      "level": 2,
+      "parent_unit_id": "unit_6b2a245602174f22b70c750fe316efa6",
+      "occurrence": 1,
+      "hash": "12352e94a295b4534c3c64d52cdccf1831dc2982a94ef9fcc921a022d43ea6ff",
+      "context_hash": "11b42524a95c7532c33b2758578df75b62964dbfef9a20762aee625b07cd3042",
+      "content": "## Behavior\n\n- All task data must persist between application restarts.\n- Tasks must be retrieved in descending creation date order.\n- Updating a nonexistent task must produce an error.\n- Deleting a nonexistent task must produce an error.\n- Creating a task must assign a unique identifier."
+    },
+    {
+      "unit_id": "unit_5d46e407d32443e0b59c9297f07e6c90",
+      "file": "storage/task_storage.tis.md",
+      "heading": "Constraints",
+      "level": 2,
+      "parent_unit_id": "unit_6b2a245602174f22b70c750fe316efa6",
+      "occurrence": 1,
+      "hash": "adcc14165f17b33247efb5f0d11880efb55aa3f54795835d03b1db40d27ced90",
+      "context_hash": "11b42524a95c7532c33b2758578df75b62964dbfef9a20762aee625b07cd3042",
+      "content": "## Constraints\n\n- Storage must preserve all Task attributes.\n- Database operations must not leave partially applied changes.\n- The SQLite database must be created automatically if it does not exist."
+    },
+    {
+      "unit_id": "unit_72259e48ae04483e90584404c24669f7",
+      "file": "storage/task_storage.tis.md",
+      "heading": "Operations",
+      "level": 2,
+      "parent_unit_id": "unit_6b2a245602174f22b70c750fe316efa6",
+      "occurrence": 1,
+      "hash": "6ff85f8fbc4476c1d4cc78a43d0f80977648fab19d9c624ad66946c073394ded",
+      "context_hash": "11b42524a95c7532c33b2758578df75b62964dbfef9a20762aee625b07cd3042",
+      "content": "## Operations\n\n- create_task(task): stores a new task.\n- get_task(id): retrieves a task by its identifier.\n- get_all_tasks(): retrieves all stored tasks.\n- update_task(task): updates an existing task.\n- delete_task(id): removes a task from storage."
+    }
+  ]
 }

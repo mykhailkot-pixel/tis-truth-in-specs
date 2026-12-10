@@ -24,9 +24,9 @@ def print_section_changes(changes: List[SectionChange]) -> None:
                 raise ValueError(
                     "Modified section must have previous and current snapshots"
                 )
-            heading = change.current.level_two
-            if change.previous.level_two != change.current.level_two:
-                heading = f"{change.previous.level_two} → {change.current.level_two}"
+            heading = change.current.heading
+            if change.previous.heading != change.current.heading:
+                heading = f"{change.previous.heading} → {change.current.heading}"
             if change.status == "modified" and change.context_changed:
                 heading += " (content and context changed)"
             file_name = change.current.file
@@ -35,12 +35,12 @@ def print_section_changes(changes: List[SectionChange]) -> None:
         elif change.status == "added":
             if change.current is None:
                 raise ValueError("Added section must have a current snapshot")
-            heading = change.current.level_two
+            heading = change.current.heading
             file_name = change.current.file
         elif change.status == "deleted":
             if change.previous is None:
                 raise ValueError("Deleted section must have a previous snapshot")
-            heading = change.previous.level_two
+            heading = change.previous.heading
             file_name = change.previous.file
         else:
             raise ValueError(f"Unknown section change status: {change.status}")

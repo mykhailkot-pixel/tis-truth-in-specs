@@ -1,10 +1,10 @@
 import contextlib
-import hashlib
 import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Dict, Optional
 
 from tis_core.commands.build_dependencies import run as build_dependencies
 from tis_core.commands.diff import run as run_diff
@@ -33,105 +33,92 @@ class SemanticUnitTests(unittest.TestCase):
         self.spec_path.write_text(content, encoding="utf-8")
         return build_section_snapshots(self.specs_dir)
 
-    def _resolve(self, content: str, previous=None):
-        return resolve_unit_ids(previous or {}, self._candidates(content))
+    def _resolve(
+        self,
+        content: str,
+        previous: Optional[Dict[str, SectionSnapshot]] = None,
+    ):
+        return resolve_unit_ids(previous, self._candidates(content))
 
-    def _save_and_load(self, snapshot_path: Path, snapshots):
-        save_hashed_levels(snapshot_path, snapshots)
-        return load_hashed_levels(snapshot_path)
+    @staticmethod
+    def _find(
+        snapshots: Dict[str, SectionSnapshot],
+        heading: str,
+        *,
+        level: Optional[int] = None,
+        parent_id: Optional[str] = None,
+    ) -> SectionSnapshot:
+        matches = [
+            section
+            for section in snapshots.values()
+            if section.heading == heading
+            and (level is None or section.level == level)
+            and (parent_id is None or section.parent_unit_id == parent_id)
+        ]
+        if len(matches) != 1:
+            raise AssertionError(f"Expected one {heading!r} section, got {len(matches)}")
+        return matches[0]
 
     def test_new_sections_receive_unique_unit_ids(self) -> None:
         current = self._resolve(
             "# Task\n\n## Attributes\n\nFields.\n\n## Behavior\n\nRules.\n"
         )
 
-        self.assertEqual(len(current), 2)
-        self.assertEqual(len(set(current)), 2)
+        self.assertEqual(len(current), 3)
+        self.assertEqual(len(set(current)), 3)
         self.assertTrue(all(unit_id.startswith("unit_") for unit_id in current))
 
-    def test_content_edit_preserves_unit_id_and_changes_content_hash(self) -> None:
+    def test_editing_content_preserves_id_and_changes_only_content_hash(self) -> None:
         previous = self._resolve("# Task\n\n## Attributes\n\nOld fields.\n")
-        unit_id = next(iter(previous))
+        unit = self._find(previous, "Attributes")
         current = self._resolve(
-            "# Task\n\n## Attributes\n\nUpdated fields.\n",
-            previous,
+            "# Task\n\n## Attributes\n\nUpdated fields.\n", previous
         )
 
-        self.assertIn(unit_id, current)
-        change = compare_sections(previous, current)[0]
-        self.assertEqual(change.status, "modified")
-        self.assertTrue(change.content_changed)
-        self.assertFalse(change.context_changed)
-        self.assertNotEqual(previous[unit_id].hash, current[unit_id].hash)
-
-    def test_adding_a_section_preserves_existing_ids(self) -> None:
-        previous = self._resolve(
-            "# Task\n\n## Attributes\n\nFields.\n\n## Behavior\n\nRules.\n"
+        updated = current[unit.unit_id]
+        self.assertNotEqual(unit.hash, updated.hash)
+        self.assertEqual(unit.context_hash, updated.context_hash)
+        change = next(
+            item for item in compare_sections(previous, current)
+            if item.current and item.current.unit_id == unit.unit_id
         )
-        current = self._resolve(
-            "# Task\n\n## Attributes\n\nFields.\n\n"
-            "## Validation\n\nInput rules.\n\n"
-            "## Behavior\n\nRules.\n",
-            previous,
-        )
-
-        self.assertEqual(
-            {section.level_two: unit_id for unit_id, section in previous.items()},
-            {
-                section.level_two: unit_id
-                for unit_id, section in current.items()
-                if section.level_two != "Validation"
-            },
-        )
-        added = [change for change in compare_sections(previous, current) if change.status == "added"]
-        self.assertEqual(len(added), 1)
-        self.assertEqual(added[0].current.level_two, "Validation")
-
-    def test_reordering_sections_preserves_unit_ids_and_context_hashes(self) -> None:
-        previous = self._resolve(
-            "# Task\n\n## Attributes\n\nFields.\n\n"
-            "## Behavior\n\nRules.\n\n"
-            "## Constraints\n\nLimits.\n"
-        )
-        previous_by_heading = {
-            section.level_two: (unit_id, section.context_hash)
-            for unit_id, section in previous.items()
-        }
-        current = self._resolve(
-            "# Task\n\n## Constraints\n\nLimits.\n\n"
-            "## Attributes\n\nFields.\n\n"
-            "## Behavior\n\nRules.\n",
-            previous,
-        )
-
-        for unit_id, section in current.items():
-            old_id, old_context_hash = previous_by_heading[section.level_two]
-            self.assertEqual(unit_id, old_id)
-            self.assertEqual(section.context_hash, old_context_hash)
-        self.assertEqual(
-            [change.status for change in compare_sections(previous, current)],
-            ["unchanged", "unchanged", "unchanged"],
-        )
-
-    def test_unambiguous_heading_rename_preserves_unit_id(self) -> None:
-        previous = self._resolve(
-            "# Task\n\n## Behavior\n\nRules stay the same.\n"
-        )
-        unit_id = next(iter(previous))
-        current = self._resolve(
-            "# Task\n\n## Behaviors\n\nRules stay the same.\n",
-            previous,
-        )
-
-        self.assertEqual(set(current), {unit_id})
-        self.assertNotEqual(current[unit_id].hash, previous[unit_id].hash)
-        self.assertEqual(current[unit_id].context_hash, previous[unit_id].context_hash)
-        change = compare_sections(previous, current)[0]
         self.assertEqual(change.status, "modified")
         self.assertTrue(change.content_changed)
         self.assertFalse(change.context_changed)
 
-    def test_ambiguous_matching_allocates_new_ids(self) -> None:
+    def test_heading_rename_preserves_id_when_unambiguous(self) -> None:
+        previous = self._resolve("# Task\n\n## Behavior\n\nRules stay the same.\n")
+        unit = self._find(previous, "Behavior")
+        current = self._resolve(
+            "# Task\n\n## Behaviors\n\nRules stay the same.\n", previous
+        )
+
+        self.assertIn(unit.unit_id, current)
+        self.assertEqual(current[unit.unit_id].heading, "Behaviors")
+        changes = compare_sections(previous, current)
+        self.assertEqual(
+            sorted(change.status for change in changes),
+            ["modified", "unchanged"],
+        )
+
+    def test_renaming_parent_preserves_id_using_unchanged_child_structure(self) -> None:
+        previous = self._resolve(
+            "# Task\n\n## Behavior\n\n### Completion\n\nRules.\n"
+        )
+        parent = self._find(previous, "Behavior")
+        child = self._find(previous, "Completion")
+        current = self._resolve(
+            "# Task\n\n## Behaviors\n\n### Completion\n\nRules.\n", previous
+        )
+
+        self.assertIn(parent.unit_id, current)
+        self.assertIn(child.unit_id, current)
+        self.assertEqual(current[parent.unit_id].heading, "Behaviors")
+        self.assertNotEqual(
+            current[child.unit_id].context_hash, child.context_hash
+        )
+
+    def test_ambiguous_rename_does_not_reuse_existing_ids(self) -> None:
         previous = self._resolve(
             "# Task\n\n## Alpha\n\nShared description.\n\n"
             "## Beta\n\nShared description.\n"
@@ -142,113 +129,200 @@ class SemanticUnitTests(unittest.TestCase):
             previous,
         )
 
-        self.assertTrue(set(previous).isdisjoint(current))
-        changes = compare_sections(previous, current)
-        self.assertEqual(
-            sorted(change.status for change in changes),
-            ["added", "added", "deleted", "deleted"],
-        )
+        old_renamed_units = {
+            unit_id for unit_id, section in previous.items() if section.level == 2
+        }
+        new_renamed_units = {
+            unit_id for unit_id, section in current.items() if section.level == 2
+        }
+        self.assertTrue(old_renamed_units.isdisjoint(new_renamed_units))
+        statuses = [change.status for change in compare_sections(previous, current)]
+        self.assertEqual(statuses.count("added"), 2)
+        self.assertEqual(statuses.count("deleted"), 2)
 
-    def test_parent_context_change_changes_only_context_hash(self) -> None:
-        previous = self._resolve(
-            "# Task\n\nA task is owned by a user.\n\n## Attributes\n\nFields.\n"
-        )
-        unit_id = next(iter(previous))
-        current = self._resolve(
-            "# Task\n\nA task is owned by an organization.\n\n"
-            "## Attributes\n\nFields.\n",
-            previous,
-        )
-
-        self.assertEqual(previous[unit_id].hash, current[unit_id].hash)
-        self.assertNotEqual(
-            previous[unit_id].context_hash,
-            current[unit_id].context_hash,
-        )
-        change = compare_sections(previous, current)[0]
-        self.assertEqual(change.status, "context_changed")
-        self.assertFalse(change.content_changed)
-        self.assertTrue(change.context_changed)
-
-    def test_content_hash_is_independent_of_context_hash(self) -> None:
-        previous = self._resolve("# Task\n\n## Attributes\n\nFields.\n")
-        unit_id = next(iter(previous))
-        current = self._resolve("# Task\n\n## Attributes\n\nUpdated fields.\n", previous)
-
-        self.assertNotEqual(previous[unit_id].hash, current[unit_id].hash)
-        self.assertEqual(
-            previous[unit_id].context_hash,
-            current[unit_id].context_hash,
-        )
-
-    def test_unchanged_sections_keep_both_hashes(self) -> None:
-        previous = self._resolve("# Task\n\n## Attributes\n\nFields.\n")
-        current = self._resolve("# Task\n\n## Attributes\n\nFields.\n", previous)
-
-        self.assertEqual(len(compare_sections(previous, current)), 1)
-        change = compare_sections(previous, current)[0]
-        self.assertEqual(change.status, "unchanged")
-        self.assertFalse(change.content_changed)
-        self.assertFalse(change.context_changed)
-        unit_id = next(iter(previous))
-        self.assertEqual(previous[unit_id].hash, current[unit_id].hash)
-        self.assertEqual(
-            previous[unit_id].context_hash,
-            current[unit_id].context_hash,
-        )
-
-    def test_deleted_sections_are_detected(self) -> None:
+    def test_adding_unrelated_section_preserves_existing_ids(self) -> None:
         previous = self._resolve(
             "# Task\n\n## Attributes\n\nFields.\n\n## Behavior\n\nRules.\n"
         )
-        current = self._resolve("# Task\n\n## Attributes\n\nFields.\n", previous)
-
-        changes = compare_sections(previous, current)
-        self.assertEqual(
-            sorted(change.status for change in changes),
-            ["deleted", "unchanged"],
-        )
-        deleted = next(change for change in changes if change.status == "deleted")
-        self.assertEqual(deleted.previous.level_two, "Behavior")
-
-    def test_content_and_context_changes_are_reported_as_one_modified_unit(self) -> None:
-        previous = self._resolve(
-            "# Task\n\nParent context.\n\n## Attributes\n\nOld fields.\n"
-        )
-        unit_id = next(iter(previous))
         current = self._resolve(
-            "# Task\n\nChanged parent context.\n\n"
-            "## Attributes\n\nNew fields.\n",
+            "# Task\n\n## Attributes\n\nFields.\n\n"
+            "## Validation\n\nInput rules.\n\n"
+            "## Behavior\n\nRules.\n",
             previous,
         )
 
+        for heading in ("Task", "Attributes", "Behavior"):
+            self.assertEqual(
+                self._find(previous, heading).unit_id,
+                self._find(current, heading).unit_id,
+            )
+        added = [
+            change for change in compare_sections(previous, current)
+            if change.status == "added"
+        ]
+        self.assertEqual([change.current.heading for change in added], ["Validation"])
+
+    def test_reordering_siblings_preserves_ids_and_context_hashes(self) -> None:
+        previous = self._resolve(
+            "# Task\n\n## Attributes\n\nFields.\n\n"
+            "## Behavior\n\nRules.\n\n"
+            "## Constraints\n\nLimits.\n"
+        )
+        current = self._resolve(
+            "# Task\n\n## Constraints\n\nLimits.\n\n"
+            "## Attributes\n\nFields.\n\n"
+            "## Behavior\n\nRules.\n",
+            previous,
+        )
+
+        for section in current.values():
+            old = self._find(previous, section.heading, level=section.level)
+            self.assertEqual(section.unit_id, old.unit_id)
+            self.assertEqual(section.context_hash, old.context_hash)
+        self.assertTrue(
+            all(change.status == "unchanged" for change in compare_sections(previous, current))
+        )
+
+    def test_changing_heading_depth_preserves_unit_identity(self) -> None:
+        previous = self._resolve(
+            "# Task\n\n## Behavior\n\n### Completion\n\nRules.\n"
+        )
+        behavior = self._find(previous, "Behavior")
+        completion = self._find(previous, "Completion")
+        current = self._resolve(
+            "# Task\n\n## Group\n\n### Behavior\n\n"
+            "#### Completion\n\nRules.\n",
+            previous,
+        )
+
+        updated_behavior = current[behavior.unit_id]
+        updated_completion = current[completion.unit_id]
+        self.assertEqual(updated_behavior.level, 3)
+        self.assertEqual(updated_completion.level, 4)
+        self.assertEqual(
+            updated_behavior.parent_unit_id, self._find(current, "Group").unit_id
+        )
+        self.assertNotEqual(updated_behavior.context_hash, behavior.context_hash)
+        self.assertNotEqual(updated_completion.context_hash, completion.context_hash)
+
+    def test_repeated_headings_under_different_parents_keep_distinct_ids(self) -> None:
+        previous = self._resolve(
+            "# Task\n\n"
+            "## Left\n\n### Item\n\nLeft item.\n\n"
+            "## Right\n\n### Item\n\nRight item.\n"
+        )
+        left = self._find(previous, "Left")
+        right = self._find(previous, "Right")
+        left_item = self._find(previous, "Item", parent_id=left.unit_id)
+        right_item = self._find(previous, "Item", parent_id=right.unit_id)
+        current = self._resolve(
+            "# Task\n\n"
+            "## Right\n\n### Item\n\nRight item.\n\n"
+            "## Left\n\n### Item\n\nLeft item.\n",
+            previous,
+        )
+
+        self.assertNotEqual(left_item.unit_id, right_item.unit_id)
+        self.assertEqual(
+            self._find(current, "Item", parent_id=current[self._find(current, "Left").unit_id].unit_id).unit_id,
+            left_item.unit_id,
+        )
+        self.assertEqual(
+            self._find(current, "Item", parent_id=current[self._find(current, "Right").unit_id].unit_id).unit_id,
+            right_item.unit_id,
+        )
+
+    def test_repeated_headings_under_same_parent_match_by_content(self) -> None:
+        previous = self._resolve(
+            "# Task\n\n## Item\n\nFirst.\n\n## Item\n\nSecond.\n"
+        )
+        old_items = {
+            section.content.splitlines()[-1]: section.unit_id
+            for section in previous.values()
+            if section.heading == "Item"
+        }
+        current = self._resolve(
+            "# Task\n\n## Item\n\nSecond.\n\n## Item\n\nFirst.\n", previous
+        )
+        current_items = {
+            section.content.splitlines()[-1]: section.unit_id
+            for section in current.values()
+            if section.heading == "Item"
+        }
+
+        self.assertEqual(current_items, old_items)
+
+    def test_context_hash_changes_after_reparenting_only_moved_unit(self) -> None:
+        previous = self._resolve(
+            "# Task\n\n"
+            "## Group A\n\n### Moved\n\nDetails.\n\n"
+            "## Group B\n\n### Stable\n\nUnchanged.\n"
+        )
+        group_a = self._find(previous, "Group A")
+        group_b = self._find(previous, "Group B")
+        moved = self._find(previous, "Moved")
+        stable = self._find(previous, "Stable")
+        current = self._resolve(
+            "# Task\n\n"
+            "## Group A\n\n"
+            "## Group B\n\n### Moved\n\nDetails.\n\n"
+            "### Stable\n\nUnchanged.\n",
+            previous,
+        )
+
+        self.assertEqual(current[moved.unit_id].parent_unit_id, group_b.unit_id)
+        self.assertNotEqual(current[moved.unit_id].context_hash, moved.context_hash)
+        self.assertEqual(current[stable.unit_id].context_hash, stable.context_hash)
+        changes = {change.current.unit_id: change for change in compare_sections(previous, current) if change.current}
+        self.assertEqual(changes[moved.unit_id].status, "context_changed")
+        self.assertEqual(changes[stable.unit_id].status, "unchanged")
+        self.assertEqual(current[group_a.unit_id].context_hash, group_a.context_hash)
+
+    def test_parent_context_edit_invalidates_descendants_not_siblings(self) -> None:
+        previous = self._resolve(
+            "# Task\n\nOriginal root context.\n\n"
+            "## Attributes\n\nFields.\n\n## Behavior\n\nRules.\n"
+        )
+        root = self._find(previous, "Task")
+        attributes = self._find(previous, "Attributes")
+        behavior = self._find(previous, "Behavior")
+        current = self._resolve(
+            "# Task\n\nUpdated root context.\n\n"
+            "## Attributes\n\nFields.\n\n## Behavior\n\nRules.\n",
+            previous,
+        )
+
+        self.assertEqual(current[root.unit_id].context_hash, root.context_hash)
+        self.assertNotEqual(current[attributes.unit_id].context_hash, attributes.context_hash)
+        self.assertNotEqual(current[behavior.unit_id].context_hash, behavior.context_hash)
+
+    def test_deleted_units_are_detected(self) -> None:
+        previous = self._resolve("# Task\n\n## Attributes\n\nFields.\n\n## Behavior\n\nRules.\n")
+        behavior = self._find(previous, "Behavior")
+        current = self._resolve("# Task\n\n## Attributes\n\nFields.\n", previous)
+
         changes = compare_sections(previous, current)
-        self.assertEqual(len(changes), 1)
-        self.assertEqual(changes[0].status, "modified")
-        self.assertTrue(changes[0].content_changed)
-        self.assertTrue(changes[0].context_changed)
-        report = io.StringIO()
-        with contextlib.redirect_stdout(report):
-            from tis_core.commands.diff import print_section_changes
+        deleted = [change for change in changes if change.status == "deleted"]
+        self.assertEqual(len(deleted), 1)
+        self.assertEqual(deleted[0].previous.unit_id, behavior.unit_id)
 
-            print_section_changes(changes)
-        self.assertIn("content and context changed", report.getvalue())
-        self.assertIn(unit_id, previous)
-
-    def test_legacy_snapshot_migrates_without_false_deletes_or_adds(self) -> None:
+    def test_legacy_snapshot_migration_preserves_ids_and_is_idempotent(self) -> None:
         candidates = self._candidates("# Task\n\n## Attributes\n\nFields.\n")
-        candidate = candidates[0]
+        candidate = next(item for item in candidates if item.heading == "Attributes")
         legacy_path = self.root / "hashed_levels.json"
+        old_id = "unit_legacy-existing-id"
         legacy_path.write_text(
             json.dumps(
                 {
                     "sections": [
                         {
+                            "unit_id": old_id,
                             "file": candidate.file,
-                            "level_one": candidate.level_one,
-                            "level_two": candidate.level_two,
+                            "level_one": "Task",
+                            "level_two": "Attributes",
                             "occurrence": candidate.occurrence,
                             "hash": candidate.hash,
+                            "context_hash": "0" * 64,
                             "content": candidate.content,
                         }
                     ]
@@ -258,42 +332,85 @@ class SemanticUnitTests(unittest.TestCase):
         )
 
         previous = load_hashed_levels(legacy_path)
-        legacy_id = next(iter(previous))
         current = resolve_unit_ids(previous, candidates)
+        self.assertIn(old_id, current)
+        self.assertEqual(current[old_id].parent_unit_id, self._find(current, "Task").unit_id)
+        self.assertTrue(self._find(current, "Task").unit_id.startswith("unit_migrated_"))
         changes = compare_sections(previous, current)
+        self.assertEqual(
+            sorted(change.status for change in changes),
+            ["added", "unchanged"],
+        )
         save_hashed_levels(legacy_path, current)
-        upgraded = json.loads(legacy_path.read_text(encoding="utf-8"))["sections"][0]
+        upgraded_bytes = legacy_path.read_bytes()
+        upgraded = json.loads(upgraded_bytes)
+        self.assertEqual(
+            set(upgraded["sections"][0]),
+            {
+                "unit_id",
+                "file",
+                "heading",
+                "level",
+                "parent_unit_id",
+                "occurrence",
+                "hash",
+                "context_hash",
+                "content",
+            },
+        )
+        self.assertTrue(all("level_one" not in item for item in upgraded["sections"]))
 
-        self.assertTrue(legacy_id.startswith("unit_legacy_"))
-        self.assertEqual(set(current), {legacy_id})
-        self.assertEqual([change.status for change in changes], ["unchanged"])
-        self.assertEqual(upgraded["unit_id"], legacy_id)
-        self.assertTrue(upgraded["context_hash"])
-        self.assertEqual(upgraded["hash"], candidate.hash)
-        self.assertEqual(upgraded["content"], candidate.content)
+        reread = load_hashed_levels(legacy_path)
+        repeated = resolve_unit_ids(reread, candidates)
+        save_hashed_levels(legacy_path, repeated)
+        self.assertEqual(legacy_path.read_bytes(), upgraded_bytes)
+        self.assertEqual(set(repeated), set(current))
 
-    def test_old_context_hash_is_migrated_without_forcing_context_change(self) -> None:
-        previous = self._resolve("# Task\n\n## Attributes\n\nFields.\n")
-        unit_id, snapshot = next(iter(previous.items()))
-        legacy = {
-            unit_id: SectionSnapshot(
-                unit_id=snapshot.unit_id,
-                file=snapshot.file,
-                level_one=snapshot.level_one,
-                level_two=snapshot.level_two,
-                occurrence=snapshot.occurrence,
-                hash=snapshot.hash,
-                context_hash="",
-                content=snapshot.content,
-            )
-        }
-        current = self._resolve("# Task\n\n## Attributes\n\nFields.\n", legacy)
+    def test_parent_references_are_validated(self) -> None:
+        snapshot_path = self.root / "invalid.json"
+        snapshot_path.write_text(
+            json.dumps(
+                {
+                    "sections": [
+                        {
+                            "unit_id": "child",
+                            "file": "task.tis.md",
+                            "heading": "Child",
+                            "level": 2,
+                            "parent_unit_id": "missing",
+                            "occurrence": 1,
+                            "hash": "e3b0c44298fc1c149afbf4c8996fb924"
+                            "27ae41e4649b934ca495991b7852b855",
+                            "context_hash": "0" * 64,
+                            "content": "",
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
 
-        change = compare_sections(legacy, current)[0]
-        self.assertEqual(change.status, "unchanged")
-        self.assertFalse(change.context_changed)
+        with self.assertRaisesRegex(ValueError, "missing parent"):
+            load_hashed_levels(snapshot_path)
 
-    def test_diff_command_remains_read_only_with_context_changes(self) -> None:
+    def test_first_build_does_not_report_changes(self) -> None:
+        project = self.root / "project"
+        (project / ".tis").mkdir(parents=True)
+        specs_dir = project / "specs"
+        specs_dir.mkdir()
+        (specs_dir / "task.tis.md").write_text(
+            "# Task\n\n## Attributes\n\nFields.\n", encoding="utf-8"
+        )
+        output = io.StringIO()
+
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(build_dependencies(project), 0)
+
+        self.assertNotIn("Added:", output.getvalue())
+        snapshot = load_hashed_levels(project / ".tis" / "hashed_levels.json")
+        self.assertEqual(len(snapshot), 2)
+
+    def test_diff_command_reports_context_changes_without_saving(self) -> None:
         project = self.root / "project"
         (project / ".tis").mkdir(parents=True)
         specs_dir = project / "specs"
@@ -318,50 +435,6 @@ class SemanticUnitTests(unittest.TestCase):
 
         self.assertIn("Context changed:", output.getvalue())
         self.assertEqual(snapshot_path.read_bytes(), original_snapshot)
-
-    def test_first_build_does_not_report_changes(self) -> None:
-        project = self.root / "project"
-        (project / ".tis").mkdir(parents=True)
-        specs_dir = project / "specs"
-        specs_dir.mkdir()
-        (specs_dir / "task.tis.md").write_text(
-            "# Task\n\n## Attributes\n\nFields.\n",
-            encoding="utf-8",
-        )
-        output = io.StringIO()
-
-        with contextlib.redirect_stdout(output):
-            self.assertEqual(build_dependencies(project), 0)
-
-        self.assertNotIn("Added:", output.getvalue())
-        snapshot = load_hashed_levels(project / ".tis" / "hashed_levels.json")
-        self.assertTrue(all(item.unit_id for item in snapshot.values()))
-
-    def test_context_hash_is_a_sha256_and_not_the_content_hash(self) -> None:
-        current = self._resolve("# Task\n\nParent context.\n\n## Attributes\n\nFields.\n")
-        snapshot = next(iter(current.values()))
-
-        self.assertEqual(len(snapshot.context_hash), 64)
-        self.assertEqual(len(snapshot.hash), 64)
-        self.assertNotEqual(snapshot.context_hash, snapshot.hash)
-        self.assertEqual(
-            snapshot.context_hash,
-            hashlib.sha256(
-                json.dumps(
-                    {
-                        "file": snapshot.file,
-                        "hierarchy": [{"level": 1}, {"level": 2}],
-                        "parent": {
-                            "heading": snapshot.level_one,
-                            "context": "Parent context.",
-                        },
-                    },
-                    ensure_ascii=False,
-                    sort_keys=True,
-                    separators=(",", ":"),
-                ).encode("utf-8")
-            ).hexdigest(),
-        )
 
 
 if __name__ == "__main__":

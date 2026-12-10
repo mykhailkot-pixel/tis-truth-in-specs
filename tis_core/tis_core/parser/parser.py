@@ -1,15 +1,33 @@
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List
+from typing import List, Optional, Tuple
 
 
 @dataclass(frozen=True)
 class SpecSection:
-    level_one: str
-    level_two: str
+    heading: str
+    level: int
+    parent_index: Optional[int]
     content: str
-    parent_context: str = ""
+
+
+@dataclass(frozen=True)
+class SpecImport:
+    path: str
+    line: int
+
+
+@dataclass
+class _HeadingDraft:
+    heading: str
+    level: int
+    parent_index: Optional[int]
+    lines: List[str]
+
+
+_SECTION_HEADING_PATTERN = re.compile(r"^(#{1,6})(?!#)\s+(.+?)\s*#*\s*$")
+_IMPORT_PATTERN = re.compile(r"^import(?:[ \t]+(.+?))?[ \t]*$")
 
 
 def read_spec_name(spec_path: Path) -> str:
@@ -21,52 +39,58 @@ def read_spec_name(spec_path: Path) -> str:
     raise ValueError(f"Spec file has no level-one heading: {spec_path}")
 
 
-def read_spec_sections(spec_path: Path) -> List[SpecSection]:
-    sections: List[SpecSection] = []
-    level_one = None
-    level_two = None
-    parent_context_lines: List[str] = []
-    section_parent_context = ""
-    section_lines: List[str] = []
+def read_spec_imports(spec_path: Path) -> List[SpecImport]:
+    lines = spec_path.read_text(encoding="utf-8").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return []
 
-    def finish_section() -> None:
-        if level_one is not None and level_two is not None:
-            sections.append(
-                SpecSection(
-                    level_one=level_one,
-                    level_two=level_two,
-                    parent_context=section_parent_context,
-                    content="\n".join(section_lines).rstrip(),
+    imports: List[SpecImport] = []
+    for line_number, line in enumerate(lines[1:], start=2):
+        if line.strip() == "---":
+            break
+        match = _IMPORT_PATTERN.fullmatch(line)
+        if match is not None:
+            imports.append(
+                SpecImport(
+                    path=(match.group(1) or "").strip(),
+                    line=line_number,
                 )
             )
+    return imports
 
+
+def read_spec_sections(spec_path: Path) -> List[SpecSection]:
+    drafts: List[_HeadingDraft] = []
+    heading_stack: List[Tuple[int, int]] = []
+    current_index: Optional[int] = None
     for line in spec_path.read_text(encoding="utf-8").splitlines():
-        level_one_match = re.match(r"^#(?!#)\s+(.+?)\s*#*\s*$", line)
-        if level_one_match:
-            finish_section()
-            level_one = level_one_match.group(1).strip()
-            level_two = None
-            parent_context_lines = []
-            section_parent_context = ""
-            section_lines = []
+        match = _SECTION_HEADING_PATTERN.match(line)
+        if match is None:
+            if current_index is not None:
+                drafts[current_index].lines.append(line)
             continue
 
-        level_two_match = re.match(r"^##(?!#)\s+(.+?)\s*#*\s*$", line)
-        if level_two_match:
-            if level_one is None:
-                raise ValueError(
-                    f"Level-two heading appears before a level-one heading: {spec_path}"
-                )
-            finish_section()
-            level_two = level_two_match.group(1).strip()
-            section_parent_context = "\n".join(parent_context_lines).strip()
-            section_lines = [line]
-            continue
+        level = len(match.group(1))
+        while heading_stack and heading_stack[-1][0] >= level:
+            heading_stack.pop()
+        parent_index = heading_stack[-1][1] if heading_stack else None
+        current_index = len(drafts)
+        drafts.append(
+            _HeadingDraft(
+                heading=match.group(2).strip(),
+                level=level,
+                parent_index=parent_index,
+                lines=[line],
+            )
+        )
+        heading_stack.append((level, current_index))
 
-        if level_two is not None:
-            section_lines.append(line)
-        elif level_one is not None:
-            parent_context_lines.append(line)
-
-    finish_section()
-    return sections
+    return [
+        SpecSection(
+            heading=draft.heading,
+            level=draft.level,
+            parent_index=draft.parent_index,
+            content="\n".join(draft.lines).rstrip(),
+        )
+        for draft in drafts
+    ]

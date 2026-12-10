@@ -10,7 +10,35 @@ from tis_core.services.hashed_levels import (
     resolve_unit_ids,
     save_hashed_levels,
 )
+from tis_core.services.dependencies import DependencyGraph, build_dependency_graph
 from tis_core.services.registry import build_registry, load_existing_registry
+
+
+def _report_graph_issues(graph: DependencyGraph) -> None:
+    for issue in graph.unresolved_imports:
+        print(
+            f"Unresolved import in {issue.source_file}:{issue.line}: "
+            f"{issue.imported!r}",
+            file=sys.stderr,
+        )
+    for issue in graph.ambiguous_imports:
+        candidates = ", ".join(issue.candidates)
+        print(
+            f"Ambiguous import in {issue.source_file}:{issue.line}: "
+            f"{issue.imported!r} matches {candidates}",
+            file=sys.stderr,
+        )
+    for issue in graph.self_dependencies:
+        print(
+            f"Self-dependency in {issue.source_file}:{issue.line}: "
+            f"{issue.source_id}",
+            file=sys.stderr,
+        )
+    for cycle in graph.find_cycles():
+        print(
+            "Dependency cycle involves: " + ", ".join(cycle),
+            file=sys.stderr,
+        )
 
 
 def run(directory: Path) -> int:
@@ -26,17 +54,19 @@ def run(directory: Path) -> int:
 
     registry_path = tis_dir / "registry.json"
     hashed_levels_path = tis_dir / "hashed_levels.json"
+    dependency_graph_path = tis_dir / "dependency_graph.json"
     has_previous_snapshot = hashed_levels_path.exists()
     try:
         existing = load_existing_registry(registry_path)
         registry = build_registry(specs_dir, existing)
+        dependency_graph = build_dependency_graph(specs_dir, registry)
         previous_sections = load_hashed_levels(hashed_levels_path)
         current_sections = resolve_unit_ids(
             previous_sections,
             build_section_snapshots(specs_dir),
         )
         changes = compare_sections(previous_sections, current_sections)
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 
@@ -48,6 +78,12 @@ def run(directory: Path) -> int:
         json.dumps(registry, indent=4, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
+    dependency_graph_path.write_text(
+        json.dumps(dependency_graph.to_dict(), indent=4, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    _report_graph_issues(dependency_graph)
     print(f"Generated {registry_path}")
     print(f"Updated {hashed_levels_path}")
+    print(f"Updated {dependency_graph_path}")
     return 0

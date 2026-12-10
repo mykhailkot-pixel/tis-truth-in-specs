@@ -15,4 +15,5 @@ packages = [
     "tis_core.commands",
     "tis_core.parser",
     "tis_core.services",
+    "tis_core.llm",
 ]
