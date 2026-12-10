@@ -41,7 +41,7 @@ def _report_graph_issues(graph: DependencyGraph) -> None:
         )
 
 
-def run(directory: Path) -> int:
+def run(directory: Path, *, json_output: bool = False) -> int:
     tis_dir = directory / ".tis"
     if not tis_dir.is_dir():
         print("The .tis folder does not exist. Run `tis init` first.", file=sys.stderr)
@@ -70,7 +70,7 @@ def run(directory: Path) -> int:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 
-    if has_previous_snapshot:
+    if has_previous_snapshot and not json_output:
         print_section_changes(changes)
 
     save_hashed_levels(hashed_levels_path, current_sections)
@@ -78,11 +78,18 @@ def run(directory: Path) -> int:
         json.dumps(registry, indent=4, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
+    graph_data = dependency_graph.to_dict()
     dependency_graph_path.write_text(
-        json.dumps(dependency_graph.to_dict(), indent=4, ensure_ascii=False) + "\n",
+        json.dumps(graph_data, indent=4, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     _report_graph_issues(dependency_graph)
+    if json_output:
+        print(
+            json.dumps(graph_data, ensure_ascii=False, sort_keys=True)
+        )
+        return 0
+
     print(f"Generated {registry_path}")
     print(f"Updated {hashed_levels_path}")
     print(f"Updated {dependency_graph_path}")

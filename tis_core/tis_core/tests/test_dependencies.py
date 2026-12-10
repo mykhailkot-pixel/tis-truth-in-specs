@@ -1,13 +1,17 @@
+import contextlib
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tis_core.commands.build_dependencies import run as build_dependencies
 from tis_core.services.dependencies import (
     DependencyCycleError,
     build_dependency_graph,
 )
+from tis_core.tis_main import main as tis_main
 
 
 class DependencyGraphTests(unittest.TestCase):
@@ -262,6 +266,43 @@ class DependencyGraphTests(unittest.TestCase):
             [{"from": "spec_0002", "to": "spec_0001"}],
         )
         self.assertEqual(graph["topological_order"], ["spec_0001", "spec_0002"])
+
+    def test_build_dependencies_json_mode_emits_only_machine_readable_graph(self) -> None:
+        project = Path(self.temporary_directory.name) / "json-project"
+        (project / ".tis").mkdir(parents=True)
+        specs_dir = project / "specs"
+        specs_dir.mkdir()
+        (specs_dir / "task.tis.md").write_text(
+            "---\nimport missing.tis.md\n---\n# Task\n",
+            encoding="utf-8",
+        )
+        output = io.StringIO()
+        errors = io.StringIO()
+
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            result = build_dependencies(project, json_output=True)
+
+        self.assertEqual(result, 0)
+        graph = json.loads(output.getvalue())
+        self.assertEqual(graph["nodes"][0]["name"], "Task")
+        self.assertEqual(graph["edges"], [])
+        self.assertEqual(len(graph["unresolved_imports"]), 1)
+        self.assertIn("Unresolved import", errors.getvalue())
+
+    def test_tis_cli_exposes_json_graph_response(self) -> None:
+        project = Path(self.temporary_directory.name) / "cli-project"
+        (project / ".tis").mkdir(parents=True)
+        specs_dir = project / "specs"
+        specs_dir.mkdir()
+        (specs_dir / "task.tis.md").write_text("# Task\n", encoding="utf-8")
+        output = io.StringIO()
+
+        with patch("tis_core.tis_main.Path.cwd", return_value=project):
+            with contextlib.redirect_stdout(output):
+                result = tis_main(["build_dependencies", "--json"])
+
+        self.assertEqual(result, 0)
+        self.assertEqual(json.loads(output.getvalue())["nodes"][0]["name"], "Task")
 
 
 if __name__ == "__main__":
