@@ -1,0 +1,38 @@
+{
+    "spec_0001": {
+        "file": "domain/domain.tis.md",
+        "name": "Domain"
+    },
+    "spec_0002": {
+        "file": "domain/task.tis.md",
+        "name": "Task"
+    },
+    "spec_0003": {
+        "file": "interface/console.tis.md",
+        "name": "Console UI"
+    },
+    "spec_0004": {
+        "file": "interface/interface.tis.md",
+        "name": "Interface"
+    },
+    "spec_0005": {
+        "file": "project.tis.md",
+        "name": "Todoer"
+    },
+    "spec_0006": {
+        "file": "services/services.tis.md",
+        "name": "Services"
+    },
+    "spec_0007": {
+        "file": "services/task_service.tis.md",
+        "name": "Task Service"
+    },
+    "spec_0008": {
+        "file": "storage/storage.tis.md",
+        "name": "Storage"
+    },
+    "spec_0009": {
+        "file": "storage/task_storage.tis.md",
+        "name": "Task Storage"
+    }
+}
