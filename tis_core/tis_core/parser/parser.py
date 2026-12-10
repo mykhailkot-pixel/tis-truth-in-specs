@@ -9,6 +9,7 @@ class SpecSection:
     level_one: str
     level_two: str
     content: str
+    parent_context: str = ""
 
 
 def read_spec_name(spec_path: Path) -> str:
@@ -24,6 +25,8 @@ def read_spec_sections(spec_path: Path) -> List[SpecSection]:
     sections: List[SpecSection] = []
     level_one = None
     level_two = None
+    parent_context_lines: List[str] = []
+    section_parent_context = ""
     section_lines: List[str] = []
 
     def finish_section() -> None:
@@ -32,6 +35,7 @@ def read_spec_sections(spec_path: Path) -> List[SpecSection]:
                 SpecSection(
                     level_one=level_one,
                     level_two=level_two,
+                    parent_context=section_parent_context,
                     content="\n".join(section_lines).rstrip(),
                 )
             )
@@ -42,6 +46,8 @@ def read_spec_sections(spec_path: Path) -> List[SpecSection]:
             finish_section()
             level_one = level_one_match.group(1).strip()
             level_two = None
+            parent_context_lines = []
+            section_parent_context = ""
             section_lines = []
             continue
 
@@ -53,11 +59,14 @@ def read_spec_sections(spec_path: Path) -> List[SpecSection]:
                 )
             finish_section()
             level_two = level_two_match.group(1).strip()
+            section_parent_context = "\n".join(parent_context_lines).strip()
             section_lines = [line]
             continue
 
         if level_two is not None:
             section_lines.append(line)
+        elif level_one is not None:
+            parent_context_lines.append(line)
 
     finish_section()
     return sections

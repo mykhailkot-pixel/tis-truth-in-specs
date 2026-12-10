@@ -4,32 +4,38 @@ import uuid
 from dataclasses import asdict, dataclass, replace
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple, TypeVar
 
-from tis_core.parser.parser import read_spec_sections
-
-
-_MINIMUM_MATCH_SCORE = 8.0
-_MINIMUM_MATCH_MARGIN = 1.0
-_MINIMUM_RENAME_BODY_SIMILARITY = 0.8
+from tis_core.parser.parser import SpecSection, read_spec_sections
 
 
 @dataclass(frozen=True)
 class SectionSnapshot:
-    id: str
+    unit_id: str
     file: str
     level_one: str
     level_two: str
     occurrence: int
     hash: str
+    context_hash: str
     content: str
 
 
 @dataclass(frozen=True)
 class SectionChange:
+    """Both hashes changing is `modified` with `context_changed` set to true."""
+
     status: str
     previous: Optional[SectionSnapshot]
     current: Optional[SectionSnapshot]
+    content_changed: bool = False
+    context_changed: bool = False
+
+
+_MINIMUM_MATCH_SCORE = 8.0
+_MINIMUM_MATCH_MARGIN = 1.0
+_MINIMUM_RENAME_SIMILARITY = 0.8
+_MatchKey = TypeVar("_MatchKey")
 
 
 def build_section_snapshots(specs_dir: Path) -> List[SectionSnapshot]:
@@ -43,18 +49,23 @@ def build_section_snapshots(specs_dir: Path) -> List[SectionSnapshot]:
     for path in paths:
         relative_path = path.relative_to(specs_dir).as_posix()
         for section in read_spec_sections(path):
-            section_key = (relative_path, section.level_one, section.level_two)
-            occurrence = occurrences.get(section_key, 0) + 1
-            occurrences[section_key] = occurrence
+            occurrence_key = (
+                relative_path,
+                section.level_one,
+                section.level_two,
+            )
+            occurrence = occurrences.get(occurrence_key, 0) + 1
+            occurrences[occurrence_key] = occurrence
             content = section.content
             snapshots.append(
                 SectionSnapshot(
-                    id="",
+                    unit_id="",
                     file=relative_path,
                     level_one=section.level_one,
                     level_two=section.level_two,
                     occurrence=occurrence,
-                    hash=hashlib.sha256(content.encode("utf-8")).hexdigest(),
+                    hash=_content_hash(content),
+                    context_hash=_context_hash(relative_path, section),
                     content=content,
                 )
             )
@@ -62,54 +73,41 @@ def build_section_snapshots(specs_dir: Path) -> List[SectionSnapshot]:
     return snapshots
 
 
-def resolve_section_ids(
+def resolve_unit_ids(
     previous: Dict[str, SectionSnapshot], current: List[SectionSnapshot]
 ) -> Dict[str, SectionSnapshot]:
-    """Reuse IDs only for mutually unique matches with sufficient evidence."""
     remaining_previous = set(previous)
     remaining_current = set(range(len(current)))
     matches: Dict[int, str] = {}
 
     while remaining_previous and remaining_current:
         previous_best: Dict[str, int] = {}
-        for previous_id in sorted(remaining_previous):
+        for unit_id in sorted(remaining_previous):
             scores = {
-                index: _section_match_score(previous[previous_id], current[index])
+                index: _unit_match_score(previous[unit_id], current[index])
                 for index in remaining_current
             }
-            ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
-            if (
-                ranked[0][1] >= _MINIMUM_MATCH_SCORE
-                and (
-                    len(ranked) == 1
-                    or ranked[0][1] - ranked[1][1] >= _MINIMUM_MATCH_MARGIN
-                )
-            ):
-                previous_best[previous_id] = ranked[0][0]
+            best = _confident_best(scores)
+            if best is not None:
+                previous_best[unit_id] = best
 
         current_best: Dict[int, str] = {}
         for index in sorted(remaining_current):
             scores = {
-                previous_id: _section_match_score(previous[previous_id], current[index])
-                for previous_id in remaining_previous
+                unit_id: _unit_match_score(previous[unit_id], current[index])
+                for unit_id in remaining_previous
             }
-            ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
-            if (
-                ranked[0][1] >= _MINIMUM_MATCH_SCORE
-                and (
-                    len(ranked) == 1
-                    or ranked[0][1] - ranked[1][1] >= _MINIMUM_MATCH_MARGIN
-                )
-            ):
-                current_best[index] = ranked[0][0]
+            best = _confident_best(scores)
+            if best is not None:
+                current_best[index] = best
 
         resolved = [
-            (previous_id, index)
-            for previous_id, index in previous_best.items()
-            if current_best.get(index) == previous_id
+            (unit_id, index)
+            for unit_id, index in previous_best.items()
+            if current_best.get(index) == unit_id
         ]
         if not resolved:
-            resolved = _match_identical_duplicate_sections(
+            resolved = _match_identical_duplicates(
                 previous,
                 current,
                 remaining_previous,
@@ -118,19 +116,19 @@ def resolve_section_ids(
             if not resolved:
                 break
 
-        for previous_id, index in resolved:
-            matches[index] = previous_id
-            remaining_previous.remove(previous_id)
+        for unit_id, index in resolved:
+            matches[index] = unit_id
+            remaining_previous.remove(unit_id)
             remaining_current.remove(index)
 
     used_ids = set(previous)
     resolved_snapshots: Dict[str, SectionSnapshot] = {}
     for index, snapshot in enumerate(current):
-        section_id = matches.get(index)
-        if section_id is None:
-            section_id = _new_section_id(used_ids)
-        used_ids.add(section_id)
-        resolved_snapshots[section_id] = replace(snapshot, id=section_id)
+        unit_id = matches.get(index)
+        if unit_id is None:
+            unit_id = _new_unit_id(used_ids)
+        used_ids.add(unit_id)
+        resolved_snapshots[unit_id] = replace(snapshot, unit_id=unit_id)
 
     return resolved_snapshots
 
@@ -155,11 +153,13 @@ def load_hashed_levels(path: Path) -> Dict[str, SectionSnapshot]:
         "hash",
         "content",
     }
+    optional_fields = {"unit_id", "context_hash", "id"}
     snapshots: Dict[str, SectionSnapshot] = {}
     for section in sections:
         if (
             not isinstance(section, dict)
-            or set(section) not in (required_fields, required_fields | {"id"})
+            or not required_fields.issubset(section)
+            or set(section) - required_fields - optional_fields
             or not isinstance(section.get("file"), str)
             or not isinstance(section.get("level_one"), str)
             or not isinstance(section.get("level_two"), str)
@@ -171,32 +171,49 @@ def load_hashed_levels(path: Path) -> Dict[str, SectionSnapshot]:
         ):
             raise ValueError(f"Invalid section entry in hashed levels file: {path}")
 
-        section_data = dict(section)
-        if "id" not in section_data:
-            section_data["id"] = _legacy_section_id(section_data)
-        elif not isinstance(section_data["id"], str) or not section_data["id"]:
-            raise ValueError(f"Invalid section ID in hashed levels file: {path}")
-
-        snapshot = SectionSnapshot(**section_data)
-        expected_hash = hashlib.sha256(snapshot.content.encode("utf-8")).hexdigest()
-        if snapshot.hash != expected_hash:
+        stored_hash = section["hash"]
+        expected_hash = _content_hash(section["content"])
+        if stored_hash != expected_hash:
             raise ValueError(f"Section hash mismatch in hashed levels file: {path}")
-        normalized_content = snapshot.content.rstrip()
-        if normalized_content != snapshot.content:
-            snapshot = replace(
-                snapshot,
-                content=normalized_content,
-                hash=hashlib.sha256(normalized_content.encode("utf-8")).hexdigest(),
-            )
 
-        if snapshot.id in snapshots:
-            raise ValueError(f"Duplicate section ID in hashed levels file: {path}")
-        snapshots[snapshot.id] = snapshot
+        normalized_content = section["content"].rstrip()
+        content_hash = _content_hash(normalized_content)
+        unit_id = section.get("unit_id")
+        if unit_id is None:
+            unit_id = section.get("id")
+        if unit_id is None:
+            unit_id = _legacy_unit_id(
+                section["file"],
+                section["level_one"],
+                section["level_two"],
+                section["occurrence"],
+                stored_hash,
+            )
+        context_hash = section.get("context_hash", "")
+        if not isinstance(unit_id, str) or not unit_id:
+            raise ValueError(f"Invalid unit ID in hashed levels file: {path}")
+        if not isinstance(context_hash, str):
+            raise ValueError(f"Invalid context hash in hashed levels file: {path}")
+        if unit_id in snapshots:
+            raise ValueError(f"Duplicate unit ID in hashed levels file: {path}")
+
+        snapshots[unit_id] = SectionSnapshot(
+            unit_id=unit_id,
+            file=section["file"],
+            level_one=section["level_one"],
+            level_two=section["level_two"],
+            occurrence=section["occurrence"],
+            hash=content_hash,
+            context_hash=context_hash,
+            content=normalized_content,
+        )
 
     return snapshots
 
 
-def save_hashed_levels(path: Path, snapshots: Dict[str, SectionSnapshot]) -> None:
+def save_hashed_levels(
+    path: Path, snapshots: Dict[str, SectionSnapshot]
+) -> None:
     sections = [
         asdict(snapshot)
         for _, snapshot in sorted(
@@ -206,7 +223,6 @@ def save_hashed_levels(path: Path, snapshots: Dict[str, SectionSnapshot]) -> Non
                 item[1].level_one,
                 item[1].level_two,
                 item[1].occurrence,
-                item[1].id,
             ),
         )
     ]
@@ -217,23 +233,83 @@ def save_hashed_levels(path: Path, snapshots: Dict[str, SectionSnapshot]) -> Non
 
 
 def compare_sections(
-    previous: Dict[str, SectionSnapshot], current: Dict[str, SectionSnapshot]
+    previous: Dict[str, SectionSnapshot],
+    current: Dict[str, SectionSnapshot],
 ) -> List[SectionChange]:
     changes: List[SectionChange] = []
-    for section_id in sorted(set(previous) | set(current)):
-        old_snapshot = previous.get(section_id)
-        new_snapshot = current.get(section_id)
+    for unit_id in sorted(set(previous) | set(current)):
+        old_snapshot = previous.get(unit_id)
+        new_snapshot = current.get(unit_id)
         if old_snapshot is None:
             changes.append(SectionChange("added", None, new_snapshot))
-        elif new_snapshot is None:
-            changes.append(SectionChange("removed", old_snapshot, None))
-        elif old_snapshot.hash != new_snapshot.hash:
-            changes.append(SectionChange("changed", old_snapshot, new_snapshot))
+            continue
+        if new_snapshot is None:
+            changes.append(SectionChange("deleted", old_snapshot, None))
+            continue
+
+        content_changed = old_snapshot.hash != new_snapshot.hash
+        context_changed = bool(
+            old_snapshot.context_hash
+            and old_snapshot.context_hash != new_snapshot.context_hash
+        )
+        if content_changed:
+            status = "modified"
+        elif context_changed:
+            status = "context_changed"
+        else:
+            status = "unchanged"
+        changes.append(
+            SectionChange(
+                status,
+                old_snapshot,
+                new_snapshot,
+                content_changed=content_changed,
+                context_changed=context_changed,
+            )
+        )
+
     return changes
 
 
-def _section_match_score(previous: SectionSnapshot, current: SectionSnapshot) -> float:
-    """Combine structural evidence with body similarity for section candidates."""
+def _context_hash(file: str, section: SpecSection) -> str:
+    context = {
+        "file": file,
+        "hierarchy": [{"level": 1}, {"level": 2}],
+        "parent": {
+            "heading": section.level_one,
+            "context": section.parent_context,
+        },
+    }
+    serialized = json.dumps(
+        context,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def _content_hash(content: str) -> str:
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+def _legacy_unit_id(
+    file: str,
+    level_one: str,
+    level_two: str,
+    occurrence: int,
+    content_hash: str,
+) -> str:
+    legacy_identity = json.dumps(
+        [file, level_one, level_two, occurrence, content_hash],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    digest = hashlib.sha256(legacy_identity.encode("utf-8")).hexdigest()
+    return f"unit_legacy_{digest}"
+
+
+def _unit_match_score(previous: SectionSnapshot, current: SectionSnapshot) -> float:
     score = 0.0
     if previous.file == current.file:
         score += 4
@@ -241,18 +317,27 @@ def _section_match_score(previous: SectionSnapshot, current: SectionSnapshot) ->
         score += 2
     if previous.level_two == current.level_two:
         score += 4
+    if previous.occurrence == current.occurrence:
+        score += 1
+    if previous.hash == current.hash:
+        score += 6
+    if (
+        previous.context_hash
+        and previous.context_hash == current.context_hash
+    ):
+        score += 1
 
     previous_body = _section_body(previous)
     current_body = _section_body(current)
     if previous_body and current_body:
-        body_similarity = SequenceMatcher(
-            None, previous_body, current_body, autojunk=False
+        similarity = SequenceMatcher(
+            None,
+            previous_body,
+            current_body,
+            autojunk=False,
         ).ratio()
-        if (
-            previous.level_two == current.level_two
-            or body_similarity >= _MINIMUM_RENAME_BODY_SIMILARITY
-        ):
-            score += 6 * body_similarity
+        if previous.level_two == current.level_two or similarity >= _MINIMUM_RENAME_SIMILARITY:
+            score += 6 * similarity
     elif (
         not previous_body
         and not current_body
@@ -263,7 +348,19 @@ def _section_match_score(previous: SectionSnapshot, current: SectionSnapshot) ->
     return score
 
 
-def _match_identical_duplicate_sections(
+def _confident_best(scores: Dict[_MatchKey, float]) -> Optional[_MatchKey]:
+    ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
+    if not ranked or ranked[0][1] < _MINIMUM_MATCH_SCORE:
+        return None
+    if (
+        len(ranked) > 1
+        and ranked[0][1] - ranked[1][1] < _MINIMUM_MATCH_MARGIN
+    ):
+        return None
+    return ranked[0][0]
+
+
+def _match_identical_duplicates(
     previous: Dict[str, SectionSnapshot],
     current: List[SectionSnapshot],
     remaining_previous: Set[str],
@@ -272,16 +369,15 @@ def _match_identical_duplicate_sections(
     previous_groups: Dict[Tuple[str, str, str, str], List[str]] = {}
     current_groups: Dict[Tuple[str, str, str, str], List[int]] = {}
 
-    for section_id in remaining_previous:
-        snapshot = previous[section_id]
+    for unit_id in remaining_previous:
+        snapshot = previous[unit_id]
         signature = (
             snapshot.file,
             snapshot.level_one,
             snapshot.level_two,
             snapshot.content,
         )
-        previous_groups.setdefault(signature, []).append(section_id)
-
+        previous_groups.setdefault(signature, []).append(unit_id)
     for index in remaining_current:
         snapshot = current[index]
         signature = (
@@ -298,35 +394,18 @@ def _match_identical_duplicate_sections(
         new_group = current_groups[signature]
         if len(old_group) < 2 or len(old_group) != len(new_group):
             continue
-
-        old_group.sort(key=lambda section_id: previous[section_id].occurrence)
+        old_group.sort(key=lambda unit_id: previous[unit_id].occurrence)
         new_group.sort(key=lambda index: current[index].occurrence)
         matches.extend(zip(old_group, new_group))
-
     return matches
+
+
+def _new_unit_id(used_ids: Set[str]) -> str:
+    unit_id = f"unit_{uuid.uuid4().hex}"
+    while unit_id in used_ids:
+        unit_id = f"unit_{uuid.uuid4().hex}"
+    return unit_id
 
 
 def _section_body(snapshot: SectionSnapshot) -> str:
     return "\n".join(snapshot.content.splitlines()[1:]).strip()
-
-
-def _new_section_id(used_ids: Set[str]) -> str:
-    section_id = f"sec_{uuid.uuid4().hex}"
-    while section_id in used_ids:
-        section_id = f"sec_{uuid.uuid4().hex}"
-    return section_id
-
-
-def _legacy_section_id(section: Dict[str, object]) -> str:
-    identity = json.dumps(
-        [
-            section["file"],
-            section["level_one"],
-            section["level_two"],
-            section["occurrence"],
-        ],
-        ensure_ascii=False,
-        separators=(",", ":"),
-    )
-    digest = hashlib.sha256(f"legacy:{identity}".encode("utf-8")).hexdigest()
-    return f"sec_{digest}"
